@@ -30,11 +30,12 @@ _BASELINE = dict(n_customers=150, n_stalls=10, grid_width=20, grid_height=20,
                  seed=0, steps=200)
 
 _SEVERITY_ICON = {"critical": "🔴", "warning": "🟡", "tip": "💡"}
+_SEVERITY_LABEL = {"critical": "CRÍTICO", "warning": "ADVERTENCIA", "tip": "CONSEJO"}
 
 
 # ── Page config (must be first Streamlit call) ─────────────────────────────────
 
-st.set_page_config(page_title="MarketAI Dashboard", page_icon="🏪", layout="wide")
+st.set_page_config(page_title="MarketAI Panel", page_icon="🏪", layout="wide")
 
 
 # ── Simulation helpers ─────────────────────────────────────────────────────────
@@ -101,23 +102,23 @@ def _delta_str(current, baseline, key: str) -> str | None:
 # ── Section A: Global KPI cards ────────────────────────────────────────────────
 
 def render_global_kpis(g: dict, baseline: dict) -> None:
-    st.subheader("Global KPIs")
+    st.subheader("KPIs Globales")
     c1, c2, c3, c4 = st.columns(4)
 
     rate = g.get("global_abandonment_rate", float("nan"))
     rate_str = (
-        "N/A" if (isinstance(rate, float) and math.isnan(rate)) else f"{rate:.1%}"
+        "N/D" if (isinstance(rate, float) and math.isnan(rate)) else f"{rate:.1%}"
     )
 
     with c1:
         st.metric(
-            "Total Revenue",
+            "Ingresos Totales",
             f"${g.get('total_revenue', 0):,.2f}",
             delta=_delta_str(g.get("total_revenue"), baseline.get("total_revenue"), "total_revenue"),
         )
     with c2:
         st.metric(
-            "Customers Served",
+            "Clientes Atendidos",
             f"{g.get('total_customers_served', 0):,}",
             delta=_delta_str(
                 g.get("total_customers_served"),
@@ -127,7 +128,7 @@ def render_global_kpis(g: dict, baseline: dict) -> None:
         )
     with c3:
         st.metric(
-            "Customers Lost",
+            "Clientes Perdidos",
             f"{g.get('total_customers_lost', 0):,}",
             delta=_delta_str(
                 g.get("total_customers_lost"),
@@ -138,7 +139,7 @@ def render_global_kpis(g: dict, baseline: dict) -> None:
         )
     with c4:
         st.metric(
-            "Abandonment Rate",
+            "Tasa de Abandono",
             rate_str,
             delta=_delta_str(
                 g.get("global_abandonment_rate"),
@@ -152,13 +153,12 @@ def render_global_kpis(g: dict, baseline: dict) -> None:
 # ── Section B: Time-series chart ───────────────────────────────────────────────
 
 def render_timeseries(model_df: pd.DataFrame) -> None:
-    st.subheader("Simulation Time Series")
+    st.subheader("Serie de Tiempo de Simulación")
     if model_df.empty:
-        st.info("No time-series data.")
+        st.info("Sin datos de serie de tiempo.")
         return
-    # model_df columns: total_sales, total_customers_served, total_customers_lost, avg_queue_length
     chart_df = model_df[["total_sales", "total_customers_lost"]].rename(
-        columns={"total_sales": "Total Revenue", "total_customers_lost": "Customers Lost"}
+        columns={"total_sales": "Ingresos Totales", "total_customers_lost": "Clientes Perdidos"}
     )
     st.line_chart(chart_df)
 
@@ -176,9 +176,9 @@ def _style_abandonment(val: object) -> str:
 
 
 def render_stall_table(per_stall: list[dict]) -> None:
-    st.subheader("Stall Performance")
+    st.subheader("Rendimiento por Puesto")
     if not per_stall:
-        st.info("No stall data.")
+        st.info("Sin datos de puestos.")
         return
     df = pd.DataFrame(per_stall)
     styled = df.style.map(_style_abandonment, subset=["abandonment_rate"])
@@ -186,9 +186,9 @@ def render_stall_table(per_stall: list[dict]) -> None:
 
     csv_bytes = df.to_csv(index=False).encode("utf-8")
     st.download_button(
-        label="Download Stall KPIs as CSV",
+        label="Descargar KPIs por Puesto en CSV",
         data=csv_bytes,
-        file_name="stall_kpis.csv",
+        file_name="kpis_por_puesto.csv",
         mime="text/csv",
     )
 
@@ -196,49 +196,51 @@ def render_stall_table(per_stall: list[dict]) -> None:
 # ── Section D: AI Recommendations ─────────────────────────────────────────────
 
 def render_recommendations(recs: list[dict]) -> None:
-    st.subheader("AI Recommendations")
+    st.subheader("Recomendaciones de IA")
     if not recs:
-        st.success("No issues detected — all KPIs within acceptable ranges.")
+        st.success("Sin problemas detectados — todos los KPIs están dentro de rangos aceptables.")
         return
 
     counts = {s: sum(1 for r in recs if r.get("severity") == s)
               for s in ("critical", "warning", "tip")}
-    parts = [f"{counts[s]} {s}" for s in ("critical", "warning", "tip") if counts[s]]
-    st.caption(f"{len(recs)} recommendation(s): {', '.join(parts)}")
+    label_es = {"critical": "crítico", "warning": "advertencia", "tip": "consejo"}
+    parts = [f"{counts[s]} {label_es[s]}" for s in ("critical", "warning", "tip") if counts[s]]
+    st.caption(f"{len(recs)} recomendación(es): {', '.join(parts)}")
 
     for rec in recs:
         severity = rec.get("severity", "tip")
         icon = _SEVERITY_ICON.get(severity, "💡")
+        label = _SEVERITY_LABEL.get(severity, severity.upper())
         sid = rec.get("stall_id")
-        scope = "Global" if sid is None else f"Stall {sid}"
-        header = f"{icon} [{severity.upper()}] {scope} — {rec.get('issue', '')}"
+        scope = "Global" if sid is None else f"Puesto {sid}"
+        header = f"{icon} [{label}] {scope} — {rec.get('issue', '')}"
         with st.expander(header):
-            st.write(f"**Metric triggered:** `{rec.get('metric_triggered', 'N/A')}`")
+            st.write(f"**Métrica activada:** `{rec.get('metric_triggered', 'N/D')}`")
             st.write(rec.get("recommendation", ""))
 
 
 # ── Section E: Scenario comparison ────────────────────────────────────────────
 
 def render_scenario_comparison(g_base: dict, g_promo: dict) -> None:
-    st.subheader("Scenario Comparison: Base vs. Promotions ON")
+    st.subheader("Comparación de Escenarios: Base vs. Promociones Activas")
 
     metrics = [
-        ("Total Revenue",     "total_revenue",            lambda v: f"${v:,.2f}",  False),
-        ("Customers Served",  "total_customers_served",   lambda v: f"{v:,}",       False),
-        ("Customers Lost",    "total_customers_lost",     lambda v: f"{v:,}",       True),
-        ("Abandonment Rate",  "global_abandonment_rate",
-         lambda v: "N/A" if (isinstance(v, float) and math.isnan(v)) else f"{v:.1%}", True),
+        ("Ingresos Totales",    "total_revenue",            lambda v: f"${v:,.2f}",  False),
+        ("Clientes Atendidos",  "total_customers_served",   lambda v: f"{v:,}",       False),
+        ("Clientes Perdidos",   "total_customers_lost",     lambda v: f"{v:,}",       True),
+        ("Tasa de Abandono",    "global_abandonment_rate",
+         lambda v: "N/D" if (isinstance(v, float) and math.isnan(v)) else f"{v:.1%}", True),
     ]
 
     col_base, col_promo = st.columns(2)
 
     with col_base:
-        st.markdown("**Base scenario**")
+        st.markdown("**Escenario Base**")
         for label, key, fmt, _ in metrics:
             st.metric(label, fmt(g_base.get(key, 0)))
 
     with col_promo:
-        st.markdown("**Promotions ON**")
+        st.markdown("**Promociones Activas**")
         for label, key, fmt, inverse in metrics:
             base_val = g_base.get(key, 0)
             promo_val = g_promo.get(key, 0)
@@ -253,28 +255,28 @@ def render_scenario_comparison(g_base: dict, g_promo: dict) -> None:
 # ── Sidebar ────────────────────────────────────────────────────────────────────
 
 def sidebar_params() -> tuple[dict, bool]:
-    st.sidebar.title("Simulation Parameters")
+    st.sidebar.title("Parámetros de Simulación")
     params = {
-        "n_customers":  st.sidebar.slider("Customers",         50,  500, 150),
-        "n_stalls":     st.sidebar.slider("Stalls",             5,   30,  10),
-        "steps":        st.sidebar.slider("Simulation Steps",  50,  500, 200),
-        "grid_width":   st.sidebar.slider("Grid Width",        10,   40,  20),
-        "grid_height":  st.sidebar.slider("Grid Height",       10,   40,  20),
-        "seed":         st.sidebar.number_input("Random Seed", value=42, step=1),
+        "n_customers":  st.sidebar.slider("Clientes",              50,  500, 150),
+        "n_stalls":     st.sidebar.slider("Puestos",                5,   30,  10),
+        "steps":        st.sidebar.slider("Pasos de Simulación",   50,  500, 200),
+        "grid_width":   st.sidebar.slider("Ancho de Cuadrícula",   10,   40,  20),
+        "grid_height":  st.sidebar.slider("Alto de Cuadrícula",    10,   40,  20),
+        "seed":         st.sidebar.number_input("Semilla Aleatoria", value=42, step=1),
     }
-    run = st.sidebar.button("Run Simulation", type="primary", use_container_width=True)
+    run = st.sidebar.button("Ejecutar Simulación", type="primary", use_container_width=True)
     return params, run
 
 
 # ── Main ───────────────────────────────────────────────────────────────────────
 
 def main() -> None:
-    st.title("🏪 MarketAI Simulation Dashboard")
+    st.title("🏪 Panel de Simulación MarketAI")
 
     params, run_clicked = sidebar_params()
 
     if run_clicked:
-        with st.spinner("Running simulation…"):
+        with st.spinner("Ejecutando simulación…"):
             model_df, kpis, recs = _run_model(
                 n_customers=params["n_customers"],
                 n_stalls=params["n_stalls"],
@@ -287,10 +289,10 @@ def main() -> None:
         st.session_state["kpis"] = kpis
         st.session_state["recs"] = recs
         st.session_state["params"] = params
-        st.session_state.pop("promo_kpis", None)  # clear stale comparison
+        st.session_state.pop("promo_kpis", None)
 
     if "kpis" not in st.session_state:
-        st.info("Configure parameters in the sidebar and click **Run Simulation**.")
+        st.info("Configure los parámetros en la barra lateral y haga clic en **Ejecutar Simulación**.")
         return
 
     model_df: pd.DataFrame = st.session_state["model_df"]
@@ -298,33 +300,33 @@ def main() -> None:
     recs: list[dict] = st.session_state["recs"]
     saved_params: dict = st.session_state["params"]
 
-    with st.spinner("Loading baseline…"):
+    with st.spinner("Cargando línea base…"):
         baseline = _cached_baseline_global_kpis()
 
-    # A — Global KPIs
+    # A — KPIs Globales
     render_global_kpis(kpis["global"], baseline)
 
     st.divider()
 
-    # B — Time series
+    # B — Serie de tiempo
     render_timeseries(model_df)
 
     st.divider()
 
-    # C — Stall table + download
+    # C — Tabla por puesto + descarga
     render_stall_table(kpis["per_stall"])
 
     st.divider()
 
-    # D — Recommendations
+    # D — Recomendaciones
     render_recommendations(recs)
 
     st.divider()
 
-    # E — Scenario comparison
-    st.subheader("Scenario Comparison")
-    if st.button("Compare with promotion ON"):
-        with st.spinner("Running promotion scenario…"):
+    # E — Comparación de escenarios
+    st.subheader("Comparación de Escenarios")
+    if st.button("Comparar con promociones activas"):
+        with st.spinner("Ejecutando escenario de promociones…"):
             _, promo_kpis, _ = _run_model(
                 n_customers=saved_params["n_customers"],
                 n_stalls=saved_params["n_stalls"],

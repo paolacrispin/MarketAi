@@ -165,10 +165,10 @@ class TestRecommendationsToMarkdown:
 
     def test_contains_markdown_heading(self):
         md = recommendations_to_markdown([])
-        assert md.startswith("## Recommendations")
+        assert md.startswith("## Recomendaciones")
 
     def test_contains_severity_label_when_recs_present(self):
         global_kpis = {"global_abandonment_rate": 0.5, "avg_wait_time": None}
         recs = generate_recommendations(global_kpis, [])
         md = recommendations_to_markdown(recs)
-        assert "[Critical]" in md
+        assert "[Crítico]" in md

@@ -42,10 +42,10 @@ def generate_recommendations(
         recs.append({
             "stall_id": None,
             "severity": "critical",
-            "issue": "High customer loss",
+            "issue": "Alta pérdida de clientes",
             "recommendation": (
-                "Review pricing and queue management across all stalls — "
-                "more than 35% of customers are leaving without buying."
+                "Revisa los precios y la gestión de colas en todos los puestos — "
+                "más del 35% de los clientes se van sin comprar."
             ),
             "metric_triggered": "global_abandonment_rate",
         })
@@ -54,10 +54,10 @@ def generate_recommendations(
         recs.append({
             "stall_id": None,
             "severity": "warning",
-            "issue": "Long average wait",
+            "issue": "Tiempo de espera prolongado",
             "recommendation": (
-                "Increase service speed or open additional service points "
-                "to reduce average customer wait time below 5 steps."
+                "Aumenta la velocidad de atención o habilita puntos de servicio adicionales "
+                "para reducir el tiempo de espera promedio a menos de 5 pasos."
             ),
             "metric_triggered": "avg_wait_time",
         })
@@ -81,10 +81,10 @@ def generate_recommendations(
             recs.append({
                 "stall_id": sid,
                 "severity": "critical",
-                "issue": "Queue bottleneck",
+                "issue": "Cuello de botella en cola",
                 "recommendation": (
-                    "Hire additional staff or increase service speed — "
-                    "high abandonment is compounded by a long queue."
+                    "Contrata personal adicional o aumenta la velocidad de atención — "
+                    "el alto abandono se agrava por una cola larga."
                 ),
                 "metric_triggered": "abandonment_rate",
             })
@@ -95,11 +95,10 @@ def generate_recommendations(
             recs.append({
                 "stall_id": sid,
                 "severity": "warning",
-                "issue": "Price sensitivity",
+                "issue": "Sensibilidad al precio",
                 "recommendation": (
-                    "Test a 10–15% price reduction or run a limited-time "
-                    "promotion — customers are leaving despite short queues, "
-                    "suggesting price is the deterrent."
+                    "Prueba una reducción de precios del 10–15% o lanza una promoción por tiempo limitado — "
+                    "los clientes se van a pesar de las colas cortas, lo que sugiere que el precio es el obstáculo."
                 ),
                 "metric_triggered": "abandonment_rate",
             })
@@ -111,10 +110,10 @@ def generate_recommendations(
             recs.append({
                 "stall_id": sid,
                 "severity": "warning",
-                "issue": "Low visibility",
+                "issue": "Baja visibilidad",
                 "recommendation": (
-                    "Activate a promotion or improve stall signage — "
-                    "low visibility is limiting foot traffic."
+                    "Activa una promoción o mejora la señalización del puesto — "
+                    "la baja visibilidad está limitando el flujo de clientes."
                 ),
                 "metric_triggered": "visibility_score",
             })
@@ -125,10 +124,10 @@ def generate_recommendations(
             recs.append({
                 "stall_id": sid,
                 "severity": "tip",
-                "issue": "Ineffective promotion",
+                "issue": "Promoción poco efectiva",
                 "recommendation": (
-                    "Review discount timing or depth — the current promotion "
-                    "offers more than 20% off but may not be converting customers effectively."
+                    "Revisa el momento o la profundidad del descuento — la promoción actual "
+                    "ofrece más del 20% de descuento pero puede no estar convirtiendo clientes de manera efectiva."
                 ),
                 "metric_triggered": "promotion_effectiveness",
             })
@@ -137,10 +136,10 @@ def generate_recommendations(
             recs.append({
                 "stall_id": sid,
                 "severity": "critical",
-                "issue": "No sales",
+                "issue": "Sin ventas",
                 "recommendation": (
-                    "Immediately review price, location, and stock — "
-                    "this stall has not served a single customer."
+                    "Revisa de inmediato el precio, la ubicación y el stock — "
+                    "este puesto no ha atendido a ningún cliente."
                 ),
                 "metric_triggered": "customers_served",
             })
@@ -181,11 +180,11 @@ def recommendations_to_markdown(recs: list[dict]) -> str:
     """
     if not recs:
         return (
-            "## Recommendations\n\n"
-            "_No issues detected — all KPIs within acceptable ranges._\n"
+            "## Recomendaciones\n\n"
+            "_Sin problemas detectados — todos los KPIs están dentro de rangos aceptables._\n"
         )
 
-    _LABEL = {"critical": "Critical", "warning": "Warning", "tip": "Tip"}
+    _LABEL = {"critical": "Crítico", "warning": "Advertencia", "tip": "Consejo"}
 
     counts = {s: sum(1 for r in recs if r.get("severity") == s) for s in _SEVERITY_ORDER}
     summary_parts = [
@@ -195,21 +194,21 @@ def recommendations_to_markdown(recs: list[dict]) -> str:
     ]
 
     lines: list[str] = [
-        "## Recommendations",
+        "## Recomendaciones",
         "",
-        f"**{len(recs)} recommendation(s):** {', '.join(summary_parts)}.",
+        f"**{len(recs)} recomendación(es):** {', '.join(summary_parts)}.",
         "",
     ]
 
     for rec in recs:
         sid = rec.get("stall_id")
-        scope = "Global" if sid is None else f"Stall {sid}"
+        scope = "Global" if sid is None else f"Puesto {sid}"
         severity = rec.get("severity", "tip")
         label = _LABEL.get(severity, severity.capitalize())
 
         lines.append(f"### [{label}] {scope} — {rec.get('issue', '')}")
         lines.append("")
-        lines.append(f"**Triggered by:** `{rec.get('metric_triggered', 'N/A')}`")
+        lines.append(f"**Activado por:** `{rec.get('metric_triggered', 'N/D')}`")
         lines.append("")
         lines.append(rec.get("recommendation", ""))
         lines.append("")
