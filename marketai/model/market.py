@@ -28,6 +28,7 @@ class MarketModel(mesa.Model):
         grid_width: int,
         grid_height: int,
         seed: int = 42,
+        perception_radius: int = 7,
     ) -> None:
         super().__init__(seed=seed)
 
@@ -35,6 +36,7 @@ class MarketModel(mesa.Model):
         self.n_stalls = n_stalls
         self.grid_width = grid_width
         self.grid_height = grid_height
+        self.perception_radius = perception_radius
 
         self.grid = _MarketGrid(grid_width, grid_height, torus=False)
         self.schedule = mesa.time.RandomActivation(self)
@@ -175,7 +177,19 @@ class MarketModel(mesa.Model):
         return self._stall_by_seller.get(seller_id)
 
     def get_nearby_stalls(self, pos: tuple[int, int] | None) -> list[StallAgent]:
-        return list(self._stalls.values())
+        if pos is None or not self._stalls:
+            return list(self._stalls.values())
+        stalls_by_dist = sorted(
+            self._stalls.values(),
+            key=lambda s: abs(s.location[0] - pos[0]) + abs(s.location[1] - pos[1]),
+        )
+        nearby = [
+            s for s in stalls_by_dist
+            if abs(s.location[0] - pos[0]) + abs(s.location[1] - pos[1]) <= self.perception_radius
+        ]
+        # Fallback: if nothing in range, expose only the nearest stall so
+        # the customer keeps moving rather than wandering indefinitely.
+        return nearby if nearby else stalls_by_dist[:1]
 
     # ------------------------------------------------------------------
     # Simulation runner
